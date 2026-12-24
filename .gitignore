@@ -1,0 +1,4 @@
+build/
+*.dmp
+.DS_Store
+__pycache__/

@@ -1,0 +1,23 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: make
+      - run: make test
+      - name: Same tests with address and undefined-behaviour checks
+        run: |
+          mkdir -p build/san
+          for p in dmp dmp2pl; do g++ -std=c++11 -g -D_GLIBCXX_ASSERTIONS -fsanitize=address,undefined -fno-sanitize-recover=all src/$p.cpp -o build/san/$p; done
+          python3 tests/run_tests.py build/san/dmp build/san/dmp2pl

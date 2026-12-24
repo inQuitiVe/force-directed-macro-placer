@@ -1,8 +1,6 @@
-// transfer dmp file to pl file
-// usage: ./tran caseOO.dmp caseOO.pl out.pl
-// argv       0           1         2      3
-
-// .\tran.exe case01.dmp case01.pl out.pl
+// Write the macro positions of a .dmp file into a Bookshelf .pl file for ntuplace3.
+// usage: ./dmp2pl caseOO.dmp caseOO.pl out.pl
+// argv         0           1         2      3
 #include <iostream>
 #include <fstream>
 #include <iomanip>
@@ -15,7 +13,7 @@ using namespace std;
 class Final_placement{
     public:
         string name; // only for implementing operator == function
-        float pos_x, pos_y;
+        double pos_x, pos_y;
         string orient; // "N", "FN", "S", or "FS"
         Final_placement(){  // default constructor
             name = "none";
@@ -23,7 +21,7 @@ class Final_placement{
             pos_y = 0.0;
             orient = "N";
         }
-        Final_placement(string na, float px, float py, string ori){
+        Final_placement(string na, double px, double py, string ori){
             name = na;
             pos_x = px;
             pos_y = py;
@@ -52,8 +50,8 @@ void splitStringToWords(string str, vector<string>& words,  string delimiter = "
 
 int main(int argc, char* argv[]){
     if(argc != 4){
-        cout << "usage: ./tran caseOO.dmp caseOO.pl out.pl\n";
-        return 0;
+        cerr << "usage: ./dmp2pl caseOO.dmp caseOO.pl out.pl\n";
+        return 1;
     }
 
     /********** read input files **********/
@@ -61,6 +59,10 @@ int main(int argc, char* argv[]){
     ifstream dmp(argv[1]);
     ifstream pl(argv[2]);
     ofstream out(argv[3]);
+    if(!dmp || !pl || !out){
+        cerr << "Error: cannot open one of the input or output files\n";
+        return 1;
+    }
     string line;
     string word;
     unordered_map<string, Final_placement> placement_dict; 
@@ -86,7 +88,7 @@ int main(int argc, char* argv[]){
                     getline(dmp, second_line);
                     splitStringToWords(first_line, words);
                     splitStringToWords(second_line, sec_words);
-                    Final_placement fp(words[4], stof(sec_words[9]), stof(sec_words[10]), sec_words[12]);
+                    Final_placement fp(words[4], stod(sec_words[9]), stod(sec_words[10]), sec_words[12]);
                     placement_dict[words[4]] = fp;
                 }
                 break; // end of reading dmp
@@ -123,6 +125,3 @@ int main(int argc, char* argv[]){
     }
     return 0;
 }
-
-
-
