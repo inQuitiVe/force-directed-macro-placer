@@ -1,0 +1,33 @@
+case,placement,hpwl_database_units,change_percent
+case01,supplied placement,218121402616,+0.00
+case01,2022 program with only the crash fixed,219238964663,+0.51
+case01,this version,219238964663,+0.51
+case01,orientations of this version at the supplied positions,216373288928,-0.80
+case01,positions of this version with the supplied orientations,218420068750,+0.14
+case01,supplied placement with every macro shifted by 0.001 micron (seed 1),220602489474,+1.14
+case01,supplied placement with every macro shifted by 0.001 micron (seed 2),219849475970,+0.79
+case01,orientation and move chosen by estimated wirelength (tried and not kept),218231286047,+0.05
+case02,supplied placement,283704617843,+0.00
+case02,2022 program with only the crash fixed,277473204745,-2.20
+case02,this version,279713614620,-1.41
+case02,orientations of this version at the supplied positions,279184393488,-1.59
+case02,positions of this version with the supplied orientations,279922811140,-1.33
+case02,supplied placement with every macro shifted by 0.001 micron (seed 1),281287276816,-0.85
+case02,supplied placement with every macro shifted by 0.001 micron (seed 2),277861642042,-2.06
+case02,orientation and move chosen by estimated wirelength (tried and not kept),276403461993,-2.57
+case03,supplied placement,345108421799,+0.00
+case03,2022 program with only the crash fixed,326306105193,-5.45
+case03,this version,327127302313,-5.21
+case03,orientations of this version at the supplied positions,326138533273,-5.50
+case03,positions of this version with the supplied orientations,346516104147,+0.41
+case03,supplied placement with every macro shifted by 0.001 micron (seed 1),345974669682,+0.25
+case03,supplied placement with every macro shifted by 0.001 micron (seed 2),344731848016,-0.11
+case03,orientation and move chosen by estimated wirelength (tried and not kept),325893458085,-5.57
+case04,supplied placement,408673127317,+0.00
+case04,2022 program with only the crash fixed,378490128156,-7.39
+case04,this version,374795670090,-8.29
+case04,orientation and move chosen by estimated wirelength (tried and not kept),376105906921,-7.97
+case05,supplied placement,290507078364,+0.00
+case05,2022 program with only the crash fixed,286868407524,-1.25
+case05,this version,286868407524,-1.25
+case05,orientation and move chosen by estimated wirelength (tried and not kept),291700932724,+0.41
