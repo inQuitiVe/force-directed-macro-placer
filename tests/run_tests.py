@@ -27,11 +27,12 @@ def report(name, ok, detail=""):
     print(f"{'pass' if ok else 'FAIL'}  {name}" + (f"  {detail}" if detail and not ok else ""))
 
 
-def write_case(base, macros, ios, limit, die=(10000, 10000), kinds=None, cells=()):
+def write_case(base, macros, ios, limit, die=(10000, 10000), kinds=None, cells=(),
+               lef_unit=UNIT, spacing=0):
     """macros and cells: (name, kind, x, y, status, orient, {pin: net}).
     ios: (net, x, y). kinds: name -> (width, height, {pin: (x, y)}), in microns."""
     kinds = kinds or {"blk": (2, 2, {"a": (0, 1), "b": (2, 1)})}
-    lef = f"UNITS\n  DATABASE MICRONS {UNIT} ;\nEND UNITS\n\n"
+    lef = f"UNITS\n  DATABASE MICRONS {lef_unit} ;\nEND UNITS\n\n"
     lef += "MACRO INV\n    CLASS CORE ;\n    SIZE 0.2 BY 0.2 ;\n"
     for pin in "io":
         lef += (f"    PIN {pin}\n        DIRECTION INPUT ;\n        PORT\n        LAYER metal1 ;\n"
@@ -68,7 +69,7 @@ def write_case(base, macros, ios, limit, die=(10000, 10000), kinds=None, cells=(
 
     text = {"lef": lef, "mlist": mlist, "def": def_, "v": verilog,
             "txt": f"maximum_displacement_constraint {limit}\n"
-                   "minimum_channel_spacing_between_macros_constraint 0\nmacro_halo 0\n"}
+                   f"minimum_channel_spacing_between_macros_constraint {spacing}\nmacro_halo 0\n"}
     for suffix, content in text.items():
         pathlib.Path(f"{base}.{suffix}").write_text(content)
 
@@ -107,7 +108,8 @@ def named_cases(dmp, folder):
         "two macros with the same target do not overlap": dict(
             macros=[("m1", "blk", 1000, 4000, "PLACED", "N", both),
                     ("m2", "blk", 6000, 4000, "PLACED", "N", both)],
-            ios=[("n1", 4000, 5000), ("n2", 6000, 5000)], limit=10, want={}),
+            ios=[("n1", 4000, 5000), ("n2", 6000, 5000)], limit=10,
+            want={"m1": (4000, 4000, "N"), "m2": (6000, 4000, "N")}),
         "fixed macro listed first stays": dict(
             macros=[("f1", "blk", 0, 0, "FIXED", "S", {"b": "n9"}),
                     ("m1", "blk", 5000, 5000, "PLACED", "N", one)],
@@ -116,7 +118,13 @@ def named_cases(dmp, folder):
         "movable macro does not enter a fixed one": dict(
             macros=[("m1", "blk", 1000, 4000, "PLACED", "N", one),
                     ("f1", "blk", 4000, 4000, "FIXED", "N", {"b": "n9"})],
-            ios=[("n1", 4500, 5000)], limit=10, want={"f1": (4000, 4000, "N")}),
+            ios=[("n1", 4500, 5000)], limit=10,
+            want={"m1": (2000, 4000, "FN"), "f1": (4000, 4000, "N")}),
+        "LEF with other database units": dict(
+            macros=[("m1", "blk", 1000, 4000, "PLACED", "N", one),
+                    ("f1", "blk", 4000, 4000, "FIXED", "N", {"b": "n9"})],
+            ios=[("n1", 4500, 5000)], limit=10, lef_unit=500,
+            want={"m1": (2000, 4000, "FN"), "f1": (4000, 4000, "N")}),
         "unconnected macro stays": dict(
             macros=[("m1", "blk", 3000, 3000, "PLACED", "FS", {"a": "n5"})],
             ios=[("n1", 9000, 9000)], limit=10, want={"m1": (3000, 3000, "FS")}),
@@ -180,9 +188,13 @@ def converter(dmp2pl, folder):
            got == ["c1 5 6 : N", "m1 6000 5000 : N /FIXED", "f1 0 0 : S /FIXED"], str(got))
 
 
-def bad_input(dmp):
+def bad_input(dmp, folder):
     run = subprocess.run([dmp] + ["/nonexistent/x"] * 6, capture_output=True, timeout=30)
     report("missing input file is an error", run.returncode == 1)
+    write_case(folder / "spacing", [("m1", "blk", 0, 0, "PLACED", "N", {"a": "n1"})],
+               [("n1", 9000, 5000)], 1, spacing=2)
+    legal, message, _ = place(dmp, folder / "spacing")
+    report("spacing other than 0 is refused", "not supported" in message, message)
 
 
 if __name__ == "__main__":
@@ -192,7 +204,7 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as tmp:
         named_cases(placer, pathlib.Path(tmp))
         converter(converter_path, pathlib.Path(tmp))
-        bad_input(placer)
+        bad_input(placer, pathlib.Path(tmp))
         random_cases(placer, pathlib.Path(tmp))
     print("all tests passed" if not failures else f"{failures} failed")
     sys.exit(bool(failures))
