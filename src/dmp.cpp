@@ -1,4 +1,4 @@
-// main.cpp for EDA final project
+// Force-directed detailed macro placer, 2022 CAD Contest Problem D
 // author: Eric, Cody, Joey
 // date: 2022/06
 // usage: ./DMP caseOO.v caseOO.lef caseOO.def caseOO.mlist caseOO.txt caseOO.dmp
@@ -17,12 +17,12 @@
 
 #define MACRO_ITERATION 1
 #define INIT_ITERATION 2
-#define primary_mul 1
+#define primary_mul 1 // weight of a chip I/O pin when a standard cell position is estimated
 #define CAL_TIME 1     // set to 0 if don't want to measure execution time
 #define SHOW_MESSAGE 1 // set to 0 if don't want to see detail info
 
 using namespace std;
-typedef pair<float, float> float_pair;
+typedef pair<double, double> point;
 
 enum orientation
 {
@@ -33,9 +33,21 @@ enum orientation
 };
 
 orientation ori_list[4] = {North, FlipNorth, South, FlipSouth};
-float_pair origin(0.0, 0.0);
 
-void transorient(float_pair compnt_pos, float_pair compnt_size, float_pair pin_pos, orientation orient, float *pin_abs_pos)
+orientation parseOrientation(const string &word)
+{
+    if (word == "FN")
+        return FlipNorth;
+    if (word == "S")
+        return South;
+    if (word == "FS")
+        return FlipSouth;
+    return North;
+}
+
+point origin(0.0, 0.0);
+
+void transorient(point compnt_pos, point compnt_size, point pin_pos, orientation orient, double *pin_abs_pos)
 {
     if (orient == North)
     {
@@ -59,46 +71,34 @@ void transorient(float_pair compnt_pos, float_pair compnt_size, float_pair pin_p
     }
 }
 
-bool check_overlap(float a_pos_x, float a_pos_y, float a_width_x, float a_width_y, float b_pos_x, float b_pos_y, float b_width_x, float b_width_y)
+bool check_overlap(double a_pos_x, double a_pos_y, double a_width_x, double a_width_y, double b_pos_x, double b_pos_y, double b_width_x, double b_width_y)
 {
-    float a_down_bound = a_pos_y;
-    float a_top_bound = a_pos_y + a_width_y;
-    float a_left_bound = a_pos_x;
-    float a_right_bound = a_pos_x + a_width_x;
-    float b_down_bound = b_pos_y;
-    float b_top_bound = b_pos_y + b_width_y;
-    float b_left_bound = b_pos_x;
-    float b_right_bound = b_pos_x + b_width_x;
+    double a_down_bound = a_pos_y;
+    double a_top_bound = a_pos_y + a_width_y;
+    double a_left_bound = a_pos_x;
+    double a_right_bound = a_pos_x + a_width_x;
+    double b_down_bound = b_pos_y;
+    double b_top_bound = b_pos_y + b_width_y;
+    double b_left_bound = b_pos_x;
+    double b_right_bound = b_pos_x + b_width_x;
 
-    if ((b_top_bound > a_down_bound && b_top_bound < a_top_bound) || (b_down_bound > a_down_bound && b_down_bound < a_top_bound))
-        if ((b_left_bound > a_left_bound && b_left_bound < a_right_bound) || (b_right_bound > a_left_bound && b_right_bound < a_right_bound))
-            return true;
-    if ((a_top_bound > b_down_bound && a_top_bound < b_top_bound) || (a_down_bound > b_down_bound && a_down_bound < b_top_bound))
-        if ((a_left_bound > b_left_bound && a_left_bound < b_right_bound) || (a_right_bound > b_left_bound && a_right_bound < b_right_bound))
-            return true;
-
-    return false;
+    return a_left_bound < b_right_bound && b_left_bound < a_right_bound && a_down_bound < b_top_bound && b_down_bound < a_top_bound;
 }
 
-void handle_overlap(bool *finish_boundary, float *move_distance_x, float *move_distance_y, float a_pos_x, float a_pos_y, float a_width_x, float a_width_y, float b_pos_x, float b_pos_y, float b_width_x, float b_width_y)
+void handle_overlap(bool *finish_boundary, double *move_distance_x, double *move_distance_y, double a_pos_x, double a_pos_y, double a_width_x, double a_width_y, double b_pos_x, double b_pos_y, double b_width_x, double b_width_y)
 {
-    float current_pos_x = a_pos_x - int(floor(*move_distance_x));
-    float current_pos_y = a_pos_y - int(floor(*move_distance_y));
+    double current_pos_x = a_pos_x - int(floor(*move_distance_x));
+    double current_pos_y = a_pos_y - int(floor(*move_distance_y));
 
-    float a_down_bound = a_pos_y;
-    float a_top_bound = a_pos_y + a_width_y;
-    float a_left_bound = a_pos_x;
-    float a_right_bound = a_pos_x + a_width_x;
+    double current_down_bound = current_pos_y;
+    double current_top_bound = current_pos_y + a_width_y;
+    double current_left_bound = current_pos_x;
+    double current_right_bound = current_pos_x + a_width_x;
 
-    float current_down_bound = current_pos_y;
-    float current_top_bound = current_pos_y + a_width_y;
-    float current_left_bound = current_pos_x;
-    float current_right_bound = current_pos_x + a_width_x;
-
-    float b_down_bound = b_pos_y;
-    float b_top_bound = b_pos_y + b_width_y;
-    float b_left_bound = b_pos_x;
-    float b_right_bound = b_pos_x + b_width_x;
+    double b_down_bound = b_pos_y;
+    double b_top_bound = b_pos_y + b_width_y;
+    double b_left_bound = b_pos_x;
+    double b_right_bound = b_pos_x + b_width_x;
 
     int x_max = 0, y_max = 0;
     bool overlap_x = true;
@@ -154,8 +154,8 @@ class Component
 {
 public:
     string name; // only for implementing operator == function
-    float pos_x, pos_y;
-    float init_pos_x, init_pos_y;
+    double pos_x, pos_y;
+    double init_pos_x, init_pos_y;
     bool movable;
     orientation orient;
     string component_type;
@@ -171,7 +171,7 @@ public:
         orient = North;
         component_type = "none";
     }
-    Component(string na, float px, float py, bool mov, orientation ori, string mtype)
+    Component(string na, double px, double py, bool mov, orientation ori, string mtype)
     {
         name = na;
         pos_x = px;
@@ -198,21 +198,21 @@ class Pin
 { // for def's PI and PO and lef's macro pin
 public:
     string name;
-    vector<float_pair> pos_list; // pos_list[i].first = pos_x, pos_list[i].second = pos_y
+    vector<point> pos_list; // pos_list[i].first = pos_x, pos_list[i].second = pos_y
     // orientation ? (not sure if all the orientation would be North in all test cases)
     Pin()
     {
         name = "none";
-        float_pair p1(0.0, 0.0);
+        point p1(0.0, 0.0);
         pos_list.push_back(p1);
     }
     Pin(string na)
     {
         name = na;
     }
-    void addPinLoc(float px, float py)
+    void addPinLoc(double px, double py)
     {
-        float_pair p1(px, py);
+        point p1(px, py);
         pos_list.push_back(p1);
     }
     bool operator==(const Pin &rhs)
@@ -226,7 +226,7 @@ class Component_type
 {
 public:
     string name;
-    float width_x, width_y;
+    double width_x, width_y;
     // vector<Pin> pin_list;
     unordered_map<string, Pin> pin_list;
     // OBS obstruction, probably need it but ignore it for now
@@ -242,7 +242,7 @@ public:
         width_x = 0.0;
         width_y = 0.0;
     }
-    void setWidth(float wx, float wy)
+    void setWidth(double wx, double wy)
     {
         width_x = wx;
         width_y = wy;
@@ -300,14 +300,12 @@ int main(int argc, char *argv[])
     if (argc != 7)
     {
         cout << "Usage: ./DMP caseOO.v caseOO.lef caseOO.def caseOO.mlist caseOO.txt caseOO.dmp\n";
-        return 0;
+        return 1;
     }
 
     /********** define variables **********/
     int MAX_DISPLACEMENT;
     int NEG_MAX_DISPLACEMENT;
-    const int MAX_SPACING = 0;
-    const int MACRO_HOLO = 0;
     int def_scalar = 0; // UNITS DISTANCE MICRONS
     int lef_scalar = 0; // DATABASE MICRONS
     int num_macros = 0;
@@ -321,6 +319,11 @@ int main(int argc, char *argv[])
     ifstream mlist2(argv[4]);
     ifstream txt(argv[5]);
     ofstream dmp(argv[6]);
+    if (!verilog || !verilog2 || !lef || !def || !mlist || !mlist2 || !txt || !dmp)
+    {
+        cerr << "Error: cannot open one of the input or output files\n";
+        return 1;
+    }
     string line;
     string word;
     unordered_map<string, Component> component_dict;
@@ -374,7 +377,7 @@ int main(int argc, char *argv[])
                     getline(def, second_line);
                     splitStringToWords(first_line, words);
                     splitStringToWords(second_line, sec_words);
-                    Component mac(words[1], stof(sec_words[3]), stof(sec_words[4]), false, North, words[2]);
+                    Component mac(words[1], stod(sec_words[3]), stod(sec_words[4]), false, North, words[2]);
                     component_dict[words[1]] = mac;
                     all_component.push_back(words[1]);
                 }
@@ -397,7 +400,7 @@ int main(int argc, char *argv[])
                     // if need to use orientation info later
                     // orientaion info at third_words[8]
                     Pin pi(words[1]);
-                    pi.addPinLoc(stof(third_words[5]), stof(third_words[6]));
+                    pi.addPinLoc(stod(third_words[5]), stod(third_words[6]));
                     pin_dict[words[1]] = pi;
                     is_primary_io[words[1]] = true;
                 }
@@ -468,11 +471,11 @@ int main(int argc, char *argv[])
                         movable_macro.push_back(words[4]);
                     }
 
-                    component_dict[words[4]].pos_x = stof(sec_words[9]);  // update pos_x
-                    component_dict[words[4]].pos_y = stof(sec_words[10]); // update pos_y
-                    component_dict[words[4]].init_pos_x = stof(sec_words[9]);  // update pos_x
-                    component_dict[words[4]].init_pos_y = stof(sec_words[10]); // update pos_y
-                    // need to update the orientation ??
+                    component_dict[words[4]].pos_x = stod(sec_words[9]);  // update pos_x
+                    component_dict[words[4]].pos_y = stod(sec_words[10]); // update pos_y
+                    component_dict[words[4]].init_pos_x = stod(sec_words[9]);  // update pos_x
+                    component_dict[words[4]].init_pos_y = stod(sec_words[10]); // update pos_y
+                    component_dict[words[4]].orient = parseOrientation(sec_words[12]);
                     all_macro.push_back(words[4]);
                     is_macro[words[4]] = true;
                 }
@@ -501,6 +504,8 @@ int main(int argc, char *argv[])
             }
             else if (cur_state == "CELLS")
             {
+                if (line == "")
+                    break; // blank line after the last cell
                 splitStringToWords(line, words);
                 int pin_num = words.size() - 4;
                 string comp_name = words[1]; // exclude mctype_name, macro_name, (, and );
@@ -522,8 +527,6 @@ int main(int argc, char *argv[])
                     component_dict[comp_name].addConnection(pin_name, wire_name);
                     stored_wire[wire_name] = 1; // actually the value is not important
                 }
-                if (line == "")
-                    break; // end of reading verilog file
             }
         }
         verilog.close();
@@ -550,6 +553,8 @@ int main(int argc, char *argv[])
             }
             else if (cur_state == "CELLS")
             {
+                if (line == "")
+                    break; // blank line after the last cell
                 splitStringToWords(line, words);
                 int pin_num = words.size() - 4;
                 string comp_name = words[1];
@@ -562,22 +567,9 @@ int main(int argc, char *argv[])
                     if (stored_wire.find(wire_name) != stored_wire.end())
                     {
                         pair<string, string> p1(comp_name, pin_name);
-                        vector<pair<string, string>> v1;
-                        if (connection_dict.find(wire_name) == connection_dict.end())
-                        { // the key is new to connection_dict
-                            v1.push_back(p1);
-                            connection_dict[wire_name] = v1;
-                        }
-                        else
-                        { // the key already exists
-                            v1 = connection_dict[wire_name];
-                            v1.push_back(p1);
-                            connection_dict[wire_name] = v1;
-                        }
+                        connection_dict[wire_name].push_back(p1);
                     }
                 }
-                if (line == "")
-                    break; // end of reading verilog file
             }
         }
         verilog.close();
@@ -633,7 +625,7 @@ int main(int argc, char *argv[])
                         if (line.substr(4, line.find(" ", 4) - 4) == "SIZE")
                         {
                             splitStringToWords(line, words);
-                            mtype.setWidth(stof(words[5]) * lef_scalar, stof(words[7]) * lef_scalar);
+                            mtype.setWidth(stod(words[5]) * lef_scalar, stod(words[7]) * lef_scalar);
                         }
                         else if (line.substr(4, line.find(" ", 4) - 4) == "PIN")
                         {
@@ -644,8 +636,8 @@ int main(int argc, char *argv[])
                                 if (line.substr(8, line.find(" ", 8) - 8) == "RECT")
                                 {
                                     splitStringToWords(line, words);
-                                    float mid_x = (stof(words[9]) + stof(words[11])) / 2.0;
-                                    float mid_y = (stof(words[10]) + stof(words[12])) / 2.0;
+                                    double mid_x = (stod(words[9]) + stod(words[11])) / 2.0;
+                                    double mid_y = (stod(words[10]) + stod(words[12])) / 2.0;
                                     pi.addPinLoc(mid_x * lef_scalar, mid_y * lef_scalar);
                                 }
                                 else if (line.substr(8, line.find(" ", 8) - 8) == "END")
@@ -671,7 +663,7 @@ int main(int argc, char *argv[])
                         if (line.substr(3, line.find(" ", 3) - 3) == "SIZE")
                         {
                             splitStringToWords(line, words);
-                            mtype.setWidth(stof(words[4]) * lef_scalar, stof(words[6]) * lef_scalar);
+                            mtype.setWidth(stod(words[4]) * lef_scalar, stod(words[6]) * lef_scalar);
                         }
                         else if (line.substr(1, line.find(" ", 1) - 1) == "PIN")
                         {
@@ -683,8 +675,8 @@ int main(int argc, char *argv[])
                                 {
                                     splitStringToWords(line, words);
                                     // RECT: init_x=words[4], init_y=words[5], end_x=words[6], end_y=words[7]
-                                    float mid_x = (stof(words[4]) + stof(words[6])) / 2.0;
-                                    float mid_y = (stof(words[5]) + stof(words[7])) / 2.0;
+                                    double mid_x = (stod(words[4]) + stod(words[6])) / 2.0;
+                                    double mid_y = (stod(words[5]) + stod(words[7])) / 2.0;
                                     pi.addPinLoc(mid_x * lef_scalar, mid_y * lef_scalar);
                                 }
                                 else if (line.substr(1, line.find(" ", 1) - 1) == "END")
@@ -726,11 +718,11 @@ int main(int argc, char *argv[])
     {
         cout << "num_iter: " << init_iter << "\n";
         show_first_std = true;
-        for (int std_itr = 0; std_itr != all_component.size(); std_itr++)
+        for (size_t std_itr = 0; std_itr != all_component.size(); std_itr++)
         {
             int std_accum_num = 0;
-            float std_xaccum = 0.0;
-            float std_yaccum = 0.0;
+            double std_xaccum = 0.0;
+            double std_yaccum = 0.0;
             string opearting_std_name = all_component[std_itr];
             if(SHOW_MESSAGE && show_first_std)
                 cout << "\tSTD_cell #" << std_itr << "\t" << opearting_std_name;
@@ -738,18 +730,18 @@ int main(int argc, char *argv[])
             { // only run if current component is standard cell
                 Component *operating_std = &component_dict[opearting_std_name];
                 string operating_std_type_name = operating_std->component_type;
-                vector<pair<string, string>> operating_connection = operating_std->pin_connection;
-                for (int pin_idx = 0; pin_idx < operating_connection.size(); pin_idx++)
+                const vector<pair<string, string>> &operating_connection = operating_std->pin_connection;
+                for (size_t pin_idx = 0; pin_idx < operating_connection.size(); pin_idx++)
                 {
-                    string connect_pin_name = operating_connection[pin_idx].first;
-                    string connect_wire = operating_connection[pin_idx].second;
-                    vector<pair<string, string>> wire_to_all_connections = connection_dict[connect_wire];
-                    Component_type operating_std_type = mctype_dict[operating_std_type_name];
-                    Pin connect_pin = operating_std_type.pin_list[connect_pin_name];
+                    const string &connect_pin_name = operating_connection[pin_idx].first;
+                    const string &connect_wire = operating_connection[pin_idx].second;
+                    const vector<pair<string, string>> &wire_to_all_connections = connection_dict[connect_wire];
+                    Component_type &operating_std_type = mctype_dict[operating_std_type_name];
+                    const Pin &connect_pin = operating_std_type.pin_list[connect_pin_name];
 
-                    float_pair std_size(operating_std_type.width_x, operating_std_type.width_y);
+                    point std_size(operating_std_type.width_x, operating_std_type.width_y);
                     // calculate std_pin_relative_pos
-                    float std_pin_relative_pos[2];
+                    double std_pin_relative_pos[2];
                     transorient(origin, std_size, connect_pin.pos_list[0], operating_std->orient, std_pin_relative_pos);
 
                     if (is_primary_io.find(connect_wire) != is_primary_io.end())
@@ -761,21 +753,21 @@ int main(int argc, char *argv[])
                         std_accum_num += primary_mul;
                     }
 
-                    for (int desti_idx = 0; desti_idx != wire_to_all_connections.size(); desti_idx++)
+                    for (size_t desti_idx = 0; desti_idx != wire_to_all_connections.size(); desti_idx++)
                     {
-                        string desti_component_name = wire_to_all_connections[desti_idx].first;
+                        const string &desti_component_name = wire_to_all_connections[desti_idx].first;
                         if (desti_component_name == opearting_std_name)
                             continue; // do nothing
 
-                        Component desti_component = component_dict[desti_component_name];
-                        string desti_component_type_name = desti_component.component_type;
-                        string desti_pin_name = wire_to_all_connections[desti_idx].second;
-                        Pin desti_pin = mctype_dict[desti_component_type_name].pin_list[desti_pin_name];
+                        const Component &desti_component = component_dict[desti_component_name];
+                        const string &desti_component_type_name = desti_component.component_type;
+                        const string &desti_pin_name = wire_to_all_connections[desti_idx].second;
+                        const Pin &desti_pin = mctype_dict[desti_component_type_name].pin_list[desti_pin_name];
 
-                        float_pair component_pos(desti_component.pos_x, desti_component.pos_y);
-                        float_pair component_size(mctype_dict[desti_component_type_name].width_x, mctype_dict[desti_component_type_name].width_y);
+                        point component_pos(desti_component.pos_x, desti_component.pos_y);
+                        point component_size(mctype_dict[desti_component_type_name].width_x, mctype_dict[desti_component_type_name].width_y);
 
-                        float pin_abs_pos[2];
+                        double pin_abs_pos[2];
                         transorient(component_pos, component_size, desti_pin.pos_list[0], desti_component.orient, pin_abs_pos);
 
                         // 相對距離 = 接到的pin的絕對位置 - 相對macro的pin位置
@@ -786,6 +778,8 @@ int main(int argc, char *argv[])
                     }
                 }
 
+                if (std_accum_num == 0)
+                    continue; // nothing pulls this cell
                 std_xaccum /= std_accum_num;
                 std_yaccum /= std_accum_num;
                 int optimal_std_pos_x = std_xaccum;
@@ -793,9 +787,9 @@ int main(int argc, char *argv[])
                 orientation optimal_orient = operating_std->orient; // do not modify orientation
                 int current_std_pos_x = int(operating_std->pos_x);  // only for debug usage
                 int current_std_pos_y = int(operating_std->pos_y);
-                float x_diff = optimal_std_pos_x - current_std_pos_x;
-                float y_diff = optimal_std_pos_y - current_std_pos_y;
-                float optimal_total_displacement = abs(x_diff) + abs(y_diff);
+                double x_diff = optimal_std_pos_x - current_std_pos_x;
+                double y_diff = optimal_std_pos_y - current_std_pos_y;
+                double optimal_total_displacement = abs(x_diff) + abs(y_diff);
                 // TODO: check if optimal position exceeds boundary (not sure)
                 if ((optimal_std_pos_x < diearea.init_x) || (optimal_std_pos_x + mctype_dict[operating_std_type_name].width_x > diearea.end_x)
                 || (optimal_std_pos_y < diearea.init_y) || (optimal_std_pos_y + mctype_dict[operating_std_type_name].width_y > diearea.end_y))
@@ -827,28 +821,30 @@ int main(int argc, char *argv[])
     for (int iteration = 0; iteration < MACRO_ITERATION; iteration++)
     {
         cout << "num_iter: " << iteration << "\n";
-        for (int macro_itr = 0; macro_itr != movable_macro.size(); macro_itr++)
+        for (size_t macro_itr = 0; macro_itr != movable_macro.size(); macro_itr++)
         {
             int accum_num = 0;
-            float xaccum[4] = {0, 0, 0, 0}; // N, FN, S, FS
-            float yaccum[4] = {0, 0, 0, 0};
+            double xaccum[4] = {0, 0, 0, 0}; // N, FN, S, FS
+            double yaccum[4] = {0, 0, 0, 0};
             string operating_macro_name = movable_macro[macro_itr];
             Component *operating_macro = &component_dict[operating_macro_name];
             string operating_macro_type = operating_macro->component_type;
-            vector<pair<string, string>> operating_connection = operating_macro->pin_connection;
+            const double macro_width_x = mctype_dict[operating_macro_type].width_x;
+            const double macro_width_y = mctype_dict[operating_macro_type].width_y;
+            const vector<pair<string, string>> &operating_connection = operating_macro->pin_connection;
             if(SHOW_MESSAGE)
                 cout << "\tMacro #" << macro_itr << "\t" << operating_macro_name;
-            for (int pin_idx = 0; pin_idx < operating_connection.size(); pin_idx++)
+            for (size_t pin_idx = 0; pin_idx < operating_connection.size(); pin_idx++)
             {
-                string connect_pin = operating_connection[pin_idx].first;
-                string connect_wire = operating_connection[pin_idx].second;
-                vector<pair<string, string>> wire_to_all_connections = connection_dict[connect_wire];
-                Component_type operating_macro_type_name = mctype_dict[operating_macro_type];
-                Pin pin_connect_pin = operating_macro_type_name.pin_list[connect_pin];
+                const string &connect_pin = operating_connection[pin_idx].first;
+                const string &connect_wire = operating_connection[pin_idx].second;
+                const vector<pair<string, string>> &wire_to_all_connections = connection_dict[connect_wire];
+                Component_type &operating_macro_type_name = mctype_dict[operating_macro_type];
+                const Pin &pin_connect_pin = operating_macro_type_name.pin_list[connect_pin];
 
-                float_pair macro_size(operating_macro_type_name.width_x, operating_macro_type_name.width_y);
+                point macro_size(operating_macro_type_name.width_x, operating_macro_type_name.width_y);
                 // calculate macro_pin_relative_pos
-                float macro_pin_relative_pos[4][2];
+                double macro_pin_relative_pos[4][2];
                 for (int i = 0; i < 4; i++)
                 {
                     transorient(origin, macro_size, pin_connect_pin.pos_list[0], ori_list[i], macro_pin_relative_pos[i]);
@@ -866,21 +862,21 @@ int main(int argc, char *argv[])
                     accum_num++;
                 }
 
-                for (int desti_idx = 0; desti_idx != wire_to_all_connections.size(); desti_idx++)
+                for (size_t desti_idx = 0; desti_idx != wire_to_all_connections.size(); desti_idx++)
                 {
-                    string desti_macro_name = wire_to_all_connections[desti_idx].first;
+                    const string &desti_macro_name = wire_to_all_connections[desti_idx].first;
                     if (desti_macro_name == (operating_macro->name))
                         continue;
 
-                    Component desti_macro = component_dict[desti_macro_name];
-                    string desti_macro_type = desti_macro.component_type;
-                    string desti_pin_name = wire_to_all_connections[desti_idx].second;
-                    Pin desti_pin = mctype_dict[desti_macro_type].pin_list[desti_pin_name];
+                    const Component &desti_macro = component_dict[desti_macro_name];
+                    const string &desti_macro_type = desti_macro.component_type;
+                    const string &desti_pin_name = wire_to_all_connections[desti_idx].second;
+                    const Pin &desti_pin = mctype_dict[desti_macro_type].pin_list[desti_pin_name];
 
-                    float_pair compnt_pos(desti_macro.pos_x, desti_macro.pos_y);
-                    float_pair compnt_size(mctype_dict[desti_macro_type].width_x, mctype_dict[desti_macro_type].width_y);
+                    point compnt_pos(desti_macro.pos_x, desti_macro.pos_y);
+                    point compnt_size(mctype_dict[desti_macro_type].width_x, mctype_dict[desti_macro_type].width_y);
 
-                    float pin_abs_pos[4][2];
+                    double pin_abs_pos[4][2];
                     for (int i = 0; i < 4; i++)
                         transorient(compnt_pos, compnt_size, desti_pin.pos_list[0], desti_macro.orient, pin_abs_pos[i]);
 
@@ -897,6 +893,8 @@ int main(int argc, char *argv[])
             }
 
             // iteration的目的是destination的pinpos可能會因為macro移動而改變，但平常計算仍需要用initial pos來計算
+            if (accum_num == 0)
+                continue; // nothing pulls this macro
             xaccum[0] /= accum_num;
             yaccum[0] /= accum_num;
             int optimal_pos_x = xaccum[0];
@@ -904,8 +902,6 @@ int main(int argc, char *argv[])
             orientation optimal_orient = ori_list[0];
             int initial_pos_x = int(operating_macro->init_pos_x); // get pos_x, pos_y from def file, if unit->smallest, then int is ok
             int initial_pos_y = int(operating_macro->init_pos_y);
-            int current_pos_x = int(operating_macro->pos_x);
-            int current_pos_y = int(operating_macro->pos_y);
 
             // cout << '\t' << accum_num << "  ";
             // find optimal pos_x, pos_y, and orient
@@ -916,27 +912,27 @@ int main(int argc, char *argv[])
                 if ((abs(optimal_pos_x - initial_pos_x) + abs(optimal_pos_y - initial_pos_y)) >
                     (abs(xaccum[i] - initial_pos_x) + abs(yaccum[i] - initial_pos_y)))
                 {
-                    optimal_pos_x = xaccum[i]; // int<-float problem(?)
+                    optimal_pos_x = xaccum[i]; // int<-double problem(?)
                     optimal_pos_y = yaccum[i];
                     optimal_orient = ori_list[i];
                 }
             }
             operating_macro->orient = optimal_orient;
-            float x_diff = optimal_pos_x - initial_pos_x;
-            float y_diff = optimal_pos_y - initial_pos_y;
-            float optimal_total_displacement = abs(x_diff) + abs(y_diff);
+            double x_diff = optimal_pos_x - initial_pos_x;
+            double y_diff = optimal_pos_y - initial_pos_y;
+            double optimal_total_displacement = abs(x_diff) + abs(y_diff);
             if(SHOW_MESSAGE){
                 cout << "\n\toptimal_pos_x:" << optimal_pos_x << ' ' << "\toptimal_pos_y: " << optimal_pos_y << '\n';
                 cout << "\toptimal_orient: " << optimal_orient;
                 cout << "\tMove " << optimal_total_displacement << " (without constraint)\n";
             }
 
-            float move_distance_x = 0.0, move_distance_y = 0.0;
+            double move_distance_x = 0.0, move_distance_y = 0.0;
             // determine move distance x and y
             if (optimal_total_displacement > MAX_DISPLACEMENT)
             {
-                float xy_diff = abs(x_diff) - abs(y_diff); // distance moving first, let rest of xy be square
-                float remain_displacement = (MAX_DISPLACEMENT - abs(xy_diff)) / 2;
+                double xy_diff = abs(x_diff) - abs(y_diff); // distance moving first, let rest of xy be square
+                double remain_displacement = (MAX_DISPLACEMENT - abs(xy_diff)) / 2;
 
                 if (xy_diff >= MAX_DISPLACEMENT) // x>y
                 {
@@ -955,7 +951,7 @@ int main(int argc, char *argv[])
                 }
                 else // -MAX_DISPLACEMENT < xy_diff < 0
                 {
-                    float movedis = floor(abs(xy_diff) + remain_displacement);
+                    double movedis = floor(abs(xy_diff) + remain_displacement);
                     move_distance_y = (y_diff > 0) ? movedis : -movedis;
                     move_distance_x = (x_diff > 0) ? floor(remain_displacement) : (-floor(remain_displacement));
                 }
@@ -966,51 +962,60 @@ int main(int argc, char *argv[])
                 move_distance_y = floor(y_diff);
             }
 
-            bool overlap = false;
-            float buffer_pos_x, buffer_pos_y;
+            double buffer_pos_x, buffer_pos_y;
 
             for (int i = 0; i < 100; i++)
             {
-                bool finish_boundary = false;
+                bool finish_boundary = true; // cleared when the move had to be changed
                 buffer_pos_x = int(floor(move_distance_x)) + initial_pos_x;
                 buffer_pos_y = int(floor(move_distance_y)) + initial_pos_y;
-                for (int overlap_itr = 0; overlap_itr != movable_macro.size(); overlap_itr++)
+                if (buffer_pos_x < diearea.init_x)
+                    move_distance_x = diearea.init_x - initial_pos_x;
+                else if (buffer_pos_x + macro_width_x > diearea.end_x)
+                    move_distance_x = diearea.end_x - macro_width_x - initial_pos_x;
+                if (buffer_pos_y < diearea.init_y)
+                    move_distance_y = diearea.init_y - initial_pos_y;
+                else if (buffer_pos_y + macro_width_y > diearea.end_y)
+                    move_distance_y = diearea.end_y - macro_width_y - initial_pos_y;
+                buffer_pos_x = int(floor(move_distance_x)) + initial_pos_x;
+                buffer_pos_y = int(floor(move_distance_y)) + initial_pos_y;
+
+                for (const string &other_name : all_macro)
                 {
-                    if (buffer_pos_x < diearea.init_x)
-                    {
-                        cout << "\tOut of the left boundary!";
-                        // buffer_pos_x = diearea.init_x;
-                        move_distance_x = diearea.init_x - initial_pos_x;
-                    }
-                    else if (buffer_pos_x + mctype_dict[operating_macro_name].width_x > diearea.end_x)
-                    {
-                        cout << "\tOut of the right boundary!";
-                        // buffer_pos_x = diearea.end_x - mctype_dict[operating_macro_name].width_x;
-                        move_distance_x = diearea.end_x - mctype_dict[operating_macro_name].width_x - initial_pos_x;
-                    }
-
-                    if (buffer_pos_y < diearea.init_y)
-                    {
-                        cout << "\tOut of the bottom boundary!";
-                        // buffer_pos_y = diearea.init_y;
-                        move_distance_y = diearea.init_y - initial_pos_y;
-                    }
-                    else if (buffer_pos_y + mctype_dict[operating_macro_name].width_y > diearea.end_y)
-                    {
-                        cout << "\tOut of the top boundary!";
-                        // buffer_pos_y = diearea.end_y - mctype_dict[operating_macro_name].width_y;
-                        move_distance_y = diearea.end_y - mctype_dict[operating_macro_name].width_y - initial_pos_y;
-                    }
-
-                    if (overlap_itr != macro_itr) //確認要檢查的macro不是自己，畢竟自己會跟自己重疊
-                        handle_overlap(&finish_boundary, &move_distance_x, &move_distance_y, buffer_pos_x, buffer_pos_y, mctype_dict[operating_macro_name].width_x, mctype_dict[operating_macro_name].width_y, component_dict[movable_macro[overlap_itr]].pos_x, component_dict[movable_macro[overlap_itr]].pos_y, mctype_dict[component_dict[movable_macro[overlap_itr]].component_type].width_x, mctype_dict[component_dict[movable_macro[overlap_itr]].component_type].width_y);
+                    if (other_name == operating_macro_name)
+                        continue;
+                    const Component &other = component_dict[other_name];
+                    const Component_type &other_type = mctype_dict[other.component_type];
+                    handle_overlap(&finish_boundary, &move_distance_x, &move_distance_y, buffer_pos_x, buffer_pos_y, macro_width_x, macro_width_y, other.pos_x, other.pos_y, other_type.width_x, other_type.width_y);
                 }
                 if (finish_boundary)
                     break;
             }
 
-            operating_macro->pos_x = int(floor(move_distance_x)) + initial_pos_x;
-            operating_macro->pos_y = int(floor(move_distance_y)) + initial_pos_y;
+            // Take the move only if it is legal against every macro as placed now.
+            // The input placement is legal, so the placement stays legal after each macro.
+            int final_pos_x = int(floor(move_distance_x)) + initial_pos_x;
+            int final_pos_y = int(floor(move_distance_y)) + initial_pos_y;
+            bool legal = abs(final_pos_x - initial_pos_x) + abs(final_pos_y - initial_pos_y) <= MAX_DISPLACEMENT
+                      && final_pos_x >= diearea.init_x && final_pos_x + macro_width_x <= diearea.end_x
+                      && final_pos_y >= diearea.init_y && final_pos_y + macro_width_y <= diearea.end_y;
+            for (const string &other_name : all_macro)
+            {
+                if (!legal)
+                    break;
+                if (other_name == operating_macro_name)
+                    continue;
+                const Component &other = component_dict[other_name];
+                const Component_type &other_type = mctype_dict[other.component_type];
+                legal = !check_overlap(final_pos_x, final_pos_y, macro_width_x, macro_width_y, other.pos_x, other.pos_y, other_type.width_x, other_type.width_y);
+            }
+            if (legal)
+            {
+                operating_macro->pos_x = final_pos_x;
+                operating_macro->pos_y = final_pos_y;
+            }
+            else if (SHOW_MESSAGE)
+                cout << "\tno legal move found, position kept\n";
         }
     }
     time(&after_macro);
@@ -1049,12 +1054,12 @@ int main(int argc, char *argv[])
                     { // rest of the sentence
                         dmp << " ";
                         if (j == 9)
-                            dmp << component_dict[movable_macro[i]].pos_x; // pos_x
+                            dmp << component_dict[all_macro[i]].pos_x; // pos_x
                         else if (j == 10)
-                            dmp << component_dict[movable_macro[i]].pos_y; // pos_y
+                            dmp << component_dict[all_macro[i]].pos_y; // pos_y
                         else if (j == 12)
                         { // orientation
-                            orientation ori = component_dict[movable_macro[i]].orient;
+                            orientation ori = component_dict[all_macro[i]].orient;
                             if (ori == North)
                                 dmp << "N";
                             else if (ori == FlipNorth)
