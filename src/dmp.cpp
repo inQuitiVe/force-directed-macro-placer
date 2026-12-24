@@ -304,10 +304,9 @@ int main(int argc, char *argv[])
     }
 
     /********** define variables **********/
-    int MAX_DISPLACEMENT;
-    int NEG_MAX_DISPLACEMENT;
+    int MAX_DISPLACEMENT = 0;
+    int NEG_MAX_DISPLACEMENT = 0;
     int def_scalar = 0; // UNITS DISTANCE MICRONS
-    int lef_scalar = 0; // DATABASE MICRONS
     int num_macros = 0;
     int num_pins = 0;
     int num_components = 0;
@@ -581,7 +580,6 @@ int main(int argc, char *argv[])
         vector<string> words, sec_words;
         string first_line, second_line;
         string macro_name;
-        bool units_done = false;
         bool is_standardCell = true;
         while (getline(lef, line))
         {
@@ -596,16 +594,6 @@ int main(int argc, char *argv[])
             if (cur_state == "INIT")
             {
                 continue; // do nothing
-            }
-            else if (cur_state == "UNITS")
-            {
-                if (!units_done)
-                { // only do once
-                    getline(lef, line);
-                    splitStringToWords(line, words);
-                    lef_scalar = stoi(words[4]);
-                    units_done = true;
-                }
             }
             else if (cur_state == "STDCELLS")
             {
@@ -625,7 +613,7 @@ int main(int argc, char *argv[])
                         if (line.substr(4, line.find(" ", 4) - 4) == "SIZE")
                         {
                             splitStringToWords(line, words);
-                            mtype.setWidth(stod(words[5]) * lef_scalar, stod(words[7]) * lef_scalar);
+                            mtype.setWidth(stod(words[5]) * def_scalar, stod(words[7]) * def_scalar);
                         }
                         else if (line.substr(4, line.find(" ", 4) - 4) == "PIN")
                         {
@@ -638,7 +626,7 @@ int main(int argc, char *argv[])
                                     splitStringToWords(line, words);
                                     double mid_x = (stod(words[9]) + stod(words[11])) / 2.0;
                                     double mid_y = (stod(words[10]) + stod(words[12])) / 2.0;
-                                    pi.addPinLoc(mid_x * lef_scalar, mid_y * lef_scalar);
+                                    pi.addPinLoc(mid_x * def_scalar, mid_y * def_scalar);
                                 }
                                 else if (line.substr(8, line.find(" ", 8) - 8) == "END")
                                 {
@@ -663,7 +651,7 @@ int main(int argc, char *argv[])
                         if (line.substr(3, line.find(" ", 3) - 3) == "SIZE")
                         {
                             splitStringToWords(line, words);
-                            mtype.setWidth(stod(words[4]) * lef_scalar, stod(words[6]) * lef_scalar);
+                            mtype.setWidth(stod(words[4]) * def_scalar, stod(words[6]) * def_scalar);
                         }
                         else if (line.substr(1, line.find(" ", 1) - 1) == "PIN")
                         {
@@ -677,7 +665,7 @@ int main(int argc, char *argv[])
                                     // RECT: init_x=words[4], init_y=words[5], end_x=words[6], end_y=words[7]
                                     double mid_x = (stod(words[4]) + stod(words[6])) / 2.0;
                                     double mid_y = (stod(words[5]) + stod(words[7])) / 2.0;
-                                    pi.addPinLoc(mid_x * lef_scalar, mid_y * lef_scalar);
+                                    pi.addPinLoc(mid_x * def_scalar, mid_y * def_scalar);
                                 }
                                 else if (line.substr(1, line.find(" ", 1) - 1) == "END")
                                 {
@@ -701,11 +689,17 @@ int main(int argc, char *argv[])
 
     if (txt.is_open())
     {
-        string line;
-        getline(txt, line, ' ');
-        getline(txt, line, ' ');
-        MAX_DISPLACEMENT = stoi(line);
-        MAX_DISPLACEMENT *= def_scalar; // change to the same unit
+        double value;
+        while (txt >> word >> value)
+        {
+            if (word == "maximum_displacement_constraint")
+                MAX_DISPLACEMENT = int(value * def_scalar); // microns to database units
+            else if (value != 0)
+            { // channel spacing and macro halo, 0 in all contest cases
+                cerr << "Error: " << word << " other than 0 is not supported\n";
+                return 1;
+            }
+        }
         NEG_MAX_DISPLACEMENT = -1 * MAX_DISPLACEMENT;
         txt.close();
     }
