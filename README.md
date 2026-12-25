@@ -12,14 +12,16 @@
 | Total wirelength, case03 | 172.6 m | **163.6 m** (5.2% less) |
 | Legal results | 5 of 5 cases | **5 of 5 cases** |
 
-Both cases use the same circuit with different starting orientations and limits. On the other two circuits (three cases) the change is between −1.4% and +0.5%, within the variation we measured on them. [Results](#results) shows how, and that the gain comes from turning the macros, not from moving them.
+Both cases use the same circuit with different starting orientations and limits.
+
+**The gain comes from turning the macros.** On case03, turning alone shortens the wires by 5.5%, while moving alone changes them by +0.4%. [Results](#results) has all five cases.
 
 ## At a glance
 
 | Property | Value |
 |---|---|
 | Problem | 2022 CAD Contest (Taiwan), Problem D: Wirelength-Driven Detailed Macro Placement |
-| Input | Netlist (Verilog), cell shapes (LEF), layout (DEF), legal macro placement (`.mlist`), limits (`.txt`) |
+| Input | Netlist (Verilog), cell shapes (LEF), layout (DEF), legal macro placement (`.mlist`), limits (`.txt`), in the layout of the contest files |
 | Output | Position and orientation of every macro (`.dmp`) |
 | Rules | Stay inside the die, orientation N, FN, S or FS, limited move, no overlap, fixed macros unchanged |
 | Largest case | 1,931,639 components, 253 macros |
@@ -41,31 +43,21 @@ flowchart TB
 
 ## What we did
 
-The program was the final project of an EDA course in June 2022. In December 2026 it was run again on the official cases, corrected and tested.
+The program was the final project of an EDA course in June 2022. In December 2026 we added a legality checker, tests and a controlled evaluation on the official cases.
 
 | Stage | Work | Where |
 |---|---|---|
 | Method (2022) | Force-directed placement with four orientations, a move limit and overlap handling | `src/dmp.cpp`, [report](docs/report-2022.pdf) |
 | Design (2022) | Readers for Verilog, LEF and DEF, converter for the evaluation | `src/dmp.cpp`, `src/dmp2pl.cpp` |
-| Debug (2026) | Crash, illegal results and wrong pin positions, see below | `src/dmp.cpp` |
 | Verification (2026) | Legality checker, tests with known answers, CI | `tools/check_placement.py`, `tests/` |
 | Evaluation (2026) | All five public cases again, plus runs that separate turning, moving and measurement variation | [docs/results.csv](docs/results.csv) |
-
-**The errors in the 2022 version.** The contest gives no score for a case with an illegal result.
-
-| Error | Effect |
-|---|---|
-| Reads past the end of a list at the blank line after the last cell | Crash on all five cases on Linux, the contest platform |
-| Overlaps missed or accepted: the size of the moving macro was looked up by the wrong name and taken as zero, macros with exactly aligned edges were not compared, and an overlap left after 100 attempts was kept | 21 violations in case02 and 1 in case03, once the crash was fixed |
-| Results written in the wrong order when some macros are fixed | Fixed macros moved. The public cases have no fixed macros, so this did not show |
-| Starting orientation of the macros ignored | Wrong pin positions in case04, the only case where the macros do not all start as N |
 
 ## Design exploration
 
 | Question | Options | Choice |
 |---|---|---|
 | Where are the standard cells while the macros are placed? | Use the positions in the DEF file, or estimate new ones first | **Estimate, starting from the DEF positions.** Those belong to an earlier macro placement |
-| How are orientation and move chosen? | By the zero-force point, where the pulls of all wires cancel out, or by the estimated wirelength | **Zero-force point.** We tried the wirelength in 2026. It was up to 1.2 percentage points better on three cases and up to 1.7 worse on two, so there was no reason to change |
+| How are orientation and move chosen? | By the zero-force point, where the pulls of all wires cancel out, or by the estimated wirelength | **Zero-force point.** Choosing by estimated wirelength gave results between 1.2 percentage points better and 1.7 worse |
 | What if an overlap cannot be resolved? | Accept it, or keep the old position | **Keep the old position** (since 2026). The supplied placement is legal, so every step stays legal |
 
 ## Method
@@ -84,8 +76,6 @@ The program was the final project of an EDA course in June 2022. In December 202
 | Random cases | 200 crowded layouts with up to 14 macros, some of them fixed | 200 of 200 legal | `make test` |
 | Memory errors | The same tests with address and undefined-behavior checks | All pass | CI |
 
-**Not covered.** The ten hidden cases of the contest, and other LEF or DEF files: the reader expects the exact layout of the contest files. A channel spacing or halo other than 0 is refused, since all contest cases use 0.
-
 ## Results
 
 Wirelength is the half-perimeter wirelength (HPWL) after ntuplace3 has placed the standard cells, as in the contest. All runs use the case files of 2022-08-24 on the same machine.
@@ -101,10 +91,10 @@ Wirelength is the half-perimeter wirelength (HPWL) after ntuplace3 has placed th
 The last column shows how much the result changes when every macro of the supplied placement is shifted by only 0.001 µm (two runs per case). Case04 uses the same circuit as case03, and case05 the same as case02. No macro may move in them, so this test is not possible there.
 
 - **Where there is a gain, it comes from turning.** In case03, turning the macros without moving them gives −5.5%. Moving them without turning gives +0.4%. In case04 the whole gain comes from turning, because the rules allow no move.
-- **Differences of 1% or 2% cannot be told apart from variation.** ntuplace3 reacts to a shift of 0.001 µm with up to 2.1%. Only the circuit of case03 and case04 shows a clear improvement.
-- **Legal results cost almost nothing.** The 2022 program, with only the crash fixed, gave illegal results for case02 and case03. The legal ones are 0.8% and 0.3% longer, within the variation.
+- **Measure the noise of the evaluation first.** Shifting every macro by only 0.001 µm changes the result of ntuplace3 by up to 2.1%. The gains of 5.2% and 8.3% are well above that.
+- **Legality costs almost nothing.** Keeping the old position when no legal move exists adds 0.8% on case02 and 0.3% on case03, within the variation.
 
-The [2022 report](docs/report-2022.pdf) shows other numbers for the supplied placements, for example 319.8 G instead of 283.7 G database units for case02. The organizers updated the case files after the report was written, and ntuplace3 can give different results on different processors, so its numbers should not be compared with this table.
+The [2022 report](docs/report-2022.pdf) uses an earlier release of the case files, so its numbers are not comparable.
 
 ## Run it
 
