@@ -47,14 +47,14 @@ flowchart TB
 
 ## How it was built
 
-The program was the final project of an EDA course in June 2022. The legality checker, the tests and a controlled evaluation on the official cases were added in December 2026.
+The program was the final project of an EDA course. A legality checker, tests and a controlled evaluation on the official cases back its results.
 
 | Stage | Work | Where |
 |---|---|---|
-| Method (2022) | Force-directed placement with four orientations, a move limit and overlap handling | `src/dmp.cpp`, [report](docs/report-2022.pdf) |
-| Design (2022) | Readers for Verilog, LEF and DEF, converter for the evaluation | `src/dmp.cpp`, `src/dmp2pl.cpp` |
-| Verification (2026) | Legality checker, tests with known answers, CI | `tools/check_placement.py`, `tests/` |
-| Evaluation (2026) | All five public cases again, plus runs that separate turning, moving and measurement variation | [docs/results.csv](docs/results.csv) |
+| Method | Force-directed placement with four orientations, a move limit and overlap handling | `src/dmp.cpp`, [report](docs/report-2022.pdf) |
+| Design | Readers for Verilog, LEF and DEF, converter for the evaluation | `src/dmp.cpp`, `src/dmp2pl.cpp` |
+| Verification | Legality checker, tests with known answers, CI | `tools/check_placement.py`, `tests/` |
+| Evaluation | All five public cases, plus runs that separate turning, moving and measurement variation | [docs/results.csv](docs/results.csv) |
 
 ## Design exploration
 
@@ -62,7 +62,7 @@ The program was the final project of an EDA course in June 2022. The legality ch
 |---|---|---|
 | Where are the standard cells while the macros are placed? | Use the positions in the DEF file, or estimate new ones first | **Estimate, starting from the DEF positions.** Those belong to an earlier macro placement |
 | How are orientation and move chosen? | By the zero-force point, where the pulls of all wires cancel out, or by the estimated wirelength | **Zero-force point.** Choosing by estimated wirelength gave results between 1.2 percentage points better and 1.7 worse |
-| What if an overlap cannot be resolved? | Accept it, or keep the old position | **Keep the old position** (since 2026). The supplied placement is legal, so every step stays legal |
+| What if an overlap cannot be resolved? | Accept it, or keep the old position | **Keep the old position.** The supplied placement is legal, so every step stays legal |
 
 ## Method
 
@@ -98,7 +98,7 @@ The last column shows how much the result changes when every macro of the suppli
 - **Measure the noise of the evaluation first.** Shifting every macro by only 0.001 µm changes the result of ntuplace3 by up to 2.1%. The gains of 5.2% and 8.3% are well above that.
 - **Legality costs almost nothing.** Keeping the old position when no legal move exists adds 0.8% on case02 and 0.3% on case03, within the variation.
 
-The [2022 report](docs/report-2022.pdf) uses an earlier release of the case files, so its numbers are not comparable.
+The [report](docs/report-2022.pdf) uses an earlier release of the case files, so its numbers are not comparable.
 
 ## Run it
 
@@ -125,11 +125,11 @@ src/     dmp.cpp (placer), dmp2pl.cpp (writes the result into the file ntuplace3
 tools/   check_placement.py (contest rules), evaluate.sh (one official case),
          make_controls.py (placements that separate the effects)
 tests/   run_tests.py
-docs/    results.csv (all measurements), report and slides of 2022
+docs/    results.csv (all measurements), report and slides
 ```
 
 ## Credits
 
-Final project of Introduction to Electronic Design Automation (EE3012) at National Taiwan University, spring 2022, by 邱啟翰 (Chi-Han Chiu), 邱品誠 and 曾皓晨. According to the report, all three worked on the main algorithm and 邱品誠 also wrote the input and output parser. The 2022 version is commit `361e3f2`.
+Final project of Introduction to Electronic Design Automation (EE3012) at National Taiwan University, spring 2022, by 邱啟翰 (Chi-Han Chiu), 邱品誠 and 曾皓晨. According to the report, all three worked on the main algorithm and 邱品誠 also wrote the input and output parser.
 
 The problem and the case files are by Maxeda Technology and the CAD Contest organizers. They are not included here.
