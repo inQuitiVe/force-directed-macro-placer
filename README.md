@@ -2,9 +2,13 @@
 
 [![CI](https://github.com/inQuitiVe/force-directed-macro-placer/actions/workflows/ci.yml/badge.svg)](https://github.com/inQuitiVe/force-directed-macro-placer/actions/workflows/ci.yml)
 
+![Placement of case04 before and after: the macros turn in place, then the cells of the new result appear](docs/placement.webp)
+
+*Contest case04, before and after. 64 of the 84 macros turn around in place, and the total wirelength falls by 8.3%.*
+
 **Why it is needed.** A chip mixes millions of small logic cells with a few hundred large blocks such as memories, called macros. Once the macros have legal positions, there is little room left to improve them: in the contest cases below, a macro may move by at most 10 µm on a die that is 6,000 to 8,500 µm wide. It may still be turned around. That costs no area, and it decides which side its pins face and how long the wires to them become.
 
-**What we built.** A C++ program that picks a new orientation and a small move for every movable macro of a design with 1.2 to 1.9 million components, in about two to three minutes. On the official cases of the 2022 CAD Contest, measured with the contest's own flow, in which the program ntuplace3 places the small cells afterwards:
+**What it does.** The C++ program picks a new orientation and a small move for every movable macro of a design with 1.2 to 1.9 million components, in about two to three minutes. On the official cases of the 2022 CAD Contest, measured with the contest's own flow, in which the program ntuplace3 places the small cells afterwards:
 
 | | Supplied placement | This program |
 |---|---|---|
@@ -41,9 +45,9 @@ flowchart TB
     OUT --> N["ntuplace3 places the standard cells<br/>and reports the wirelength"]
 ```
 
-## What we did
+## How it was built
 
-The program was the final project of an EDA course in June 2022. In December 2026 we added a legality checker, tests and a controlled evaluation on the official cases.
+The program was the final project of an EDA course in June 2022. The legality checker, the tests and a controlled evaluation on the official cases were added in December 2026.
 
 | Stage | Work | Where |
 |---|---|---|
